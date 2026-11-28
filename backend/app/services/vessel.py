@@ -38,3 +38,13 @@ class VesselService(BaseModuleService):
     def get_toll_fees(self, vessel_id: int) -> list[dict[str, Any]]:
         """获取该船的规费账单。"""
         return [r for r in store.rows("toll_fee") if r.get("vessel_id") == vessel_id]
+
+    def dispatch_check(self, vessel_id: int) -> dict[str, Any]:
+        """船舶登记受理派用请求：按分船占用单据核对实际派工窗口和未完成项目。
+
+        业务判断委托给维保领域服务，保证「未开工 / 拆检中 / 已完工」
+        的项目状态只在维保服务里定义，船舶登记只读取核对结论。
+        """
+        from app.services.maintenance import MaintenanceService
+
+        return MaintenanceService().vessel_dispatch_check(vessel_id)

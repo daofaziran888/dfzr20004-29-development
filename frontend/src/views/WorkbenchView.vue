@@ -37,6 +37,9 @@
       <button class="btn ghost" data-testid="reset" type="button" @click="resetFilters">重置条件</button>
     </form>
 
+    <!-- 船舶维保专属：批量送检（多选到期船、逐船派工、分船占用单据） -->
+    <InspectionPanel v-if="meta.key === 'maintenance'" />
+
     <table class="data-table">
       <thead>
         <tr>
@@ -44,8 +47,7 @@
           <th>当前状态</th>
           <th>可执行动作</th>
         </tr>
-      </thead>
-      <tbody>
+      </thead>      <tbody>
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
@@ -110,6 +112,7 @@ import {
 } from '@/api/backend-service'
 import { fetchJson } from '@/api/client'
 import type { EntryRow } from '@/data/types'
+import InspectionPanel from '@/views/InspectionPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -153,6 +156,8 @@ const pipelineLabels: Record<string, { label: string; path: string }> = {
   route: { label: '航线安全状态', path: '/api/pipeline/route/' },
   cargo_manifest: { label: '运单装卸核验', path: '/api/pipeline/manifest/' },
 }
+const showPipeline = ref(false)
+const pipelineData = ref<Record<string, unknown> | null>(null)
 
 async function loadPipeline(row: EntryRow) {
   const info = pipelineLabels[meta.key]

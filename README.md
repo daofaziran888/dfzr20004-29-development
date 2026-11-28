@@ -69,6 +69,47 @@ npm run dev
 | 卸货交接 | `discharge` | 卸货单 | 卸货港口、收货单位、实卸重量 |
 | 禁限航管理 | `season_ban` | 禁限航令 | 禁航河段、禁航原因、开始时间 |
 
+## 船舶维保：批量送检
+
+维保过去逐船安排，值班员缺少把多艘到期船一次送给同一检修班组的入口。
+`船舶维保` 工作台（`/maintenance`）下方提供「批量送检」面板，后端领域逻辑集中在
+`app/services/maintenance.py`，专用接口在 `app/routers/inspection.py`。
+
+### 领域对象（内存仓库新增表）
+
+| 表 | 单据 | 说明 |
+| --- | --- | --- |
+| `inspection_batch` | 批量送检单 | 一次多选已到期船发起的送检批次 |
+| `vessel_occupancy` | 分船占用单据 | 每船一份，记录申请窗口与**实际派工窗口**、到期项目、未派工作量、滞留与紧急项目 |
+| `dispatch_request` | 班组派工申请 | 班组侧确认凭据，同一班组同一时段只能确认一份 |
+| `repair_crew` | 检修班组 | 派工承接方 |
+
+维保工作单（`maintenance` 行）在单据登记状态之外另有项目级状态机：
+`未开工 → 拆检中 → 已完工`，与分船占用单据状态（`已排期/检修中/已完工/滞留/未排上`）严格分开。
+
+### 关键规则
+
+1. **班组时段唯一**：同一班组、时间重叠的窗口只允许一份「已确认」派工，冲突申请保持「待确认」并带冲突说明，再次确认返回 409。
+2. **已开工不回退**：已开工的船按原工作单逐张完工，不能改判滞留；未开工项目不能直接完工。
+3. **未排上不丢工作**：没排上的船保留全部到期项目，工作单维持「未开工」，未派工作量不减。
+4. **滞留与紧急项目**：未开工船可登记滞留（如外泊暂时到不了），并追加紧急项目；紧急项目是新的未开工工作单，计入未派工作量。
+5. **船舶登记受理核对**：`GET /api/maintenance/vessel/{vessel_id}/dispatch-check`
+   按分船占用单据核对实际派工窗口，并把未完成项目拆成「未开工」与「拆检中」两个集合，禁止混成同一状态。
+
+### 接口一览（前缀 `/api/maintenance`）
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | `/due-vessels` | 可送检的到期船、逐船到期项目与未派工作量 |
+| GET | `/repair-crews` | 检修班组清单 |
+| POST | `/inspection-batches` | 多选到期船发起批量送检 |
+| GET | `/inspection-batches`、`/inspection-batches/{id}` | 批次列表/详情（含逐船占用与派工申请） |
+| GET | `/dispatch-requests` | 班组派工申请（可按 `repair_crew_id` 过滤） |
+| POST | `/dispatch-requests/{id}/confirm`、`/reject` | 班组确认/驳回派工 |
+| POST | `/occupancies/{id}/start`、`/detain`、`/emergency-item` | 开工、滞留、追加紧急项目 |
+| POST | `/work-orders/{id}/complete` | 拆检中工作单按原工作单完工 |
+| GET | `/vessel/{id}/dispatch-check` | 船舶登记受理派用核对 |
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。

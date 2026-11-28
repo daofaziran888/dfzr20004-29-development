@@ -29,3 +29,27 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+class InspectionBatchPayload(BaseModel):
+    """批量送检：值班员多选已到期船，一次送给同一检修班组。"""
+    vessel_ids: list[int] = Field(default_factory=list)
+    repair_crew_id: int
+    window_start: str
+    window_end: str
+    operator: str | None = "值班员"
+    # 可选：逐船覆盖派工窗口（外泊船可给出不同窗口），不传则整批共用一个窗口。
+    per_vessel_windows: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+
+class DispatchDecisionPayload(BaseModel):
+    reason: str | None = None
+
+
+class DetainPayload(BaseModel):
+    reason: str
+    emergency_item: str | None = None
+
+
+class EmergencyItemPayload(BaseModel):
+    item_name: str
